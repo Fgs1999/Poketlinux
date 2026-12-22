@@ -8,9 +8,9 @@ on:
 
 jobs:
   build:
-    name: Compilar APK ARM64
+    name: Compilar APKs ARM64
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Descargar repositorio
@@ -25,10 +25,8 @@ jobs:
       - name: Verificar Android SDK preinstalado
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           ls "$ANDROID_HOME/platforms" 2>/dev/null || echo "no platforms dir"
           ls "$ANDROID_HOME/build-tools" 2>/dev/null || echo "no build-tools dir"
-          ls "$ANDROID_HOME/cmdline-tools" 2>/dev/null || echo "no cmdline-tools dir"
           which sdkmanager || echo "sdkmanager not in PATH"
 
       - name: Aceptar licencias (si sdkmanager existe)
@@ -50,20 +48,31 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/gradle-build-action@v3
 
-      - name: Compilar APK debug
+      - name: Compilar APK host (Poketlinux)
+        run: ./gradlew :host:assembleDebug --stacktrace
+
+      - name: Compilar APK probe
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Ejecutar pruebas unitarias
+      - name: Ejecutar pruebas unitarias del probe
         run: ./gradlew :app:testDebugUnitTest
 
-      - name: Verificar estructura del APK
+      - name: Verificar estructura del APK host
         run: |
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          echo "APK: $APK"
+          APK=$(ls host/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK host: $APK"
           test -s "$APK"
-          unzip -t "$APK" | tail -5
+          unzip -t "$APK" | tail -3
 
-      - name: Publicar APK como artefacto
+      - name: Publicar APK host como artefacto
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poketlinux-host-debug
+          path: host/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Publicar APK probe como artefacto
         if: success()
         uses: actions/upload-artifact@v4
         with:

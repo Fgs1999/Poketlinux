@@ -174,3 +174,46 @@ Las decisiones ya tomadas se registran en [DECISIONS.md](DECISIONS.md).
 - Depender de servicios propietarios del fabricante más allá de las API
   públicas de Android.
 - Cargar código de terceros sin revisar su licencia.
+
+## Prototipo funcional V0.1 (Fase A)
+
+### Modulos
+
+```
++------------------+     +------------------+     +------------------+
+|   Android Host   |---->| Shroot Manager   |---->|  Shroot CLI      |
+|   (Kotlin)       |     | (Kotlin)         |     | (libshroot.so)   |
++------------------+     +------------------+     +------------------+
+         |                        |                        |
+         v                        v                        v
++------------------+     +------------------+     +------------------+
+|   UI minima      |     | Extraccion       |     | Runtime bundle   |
+| (Inicio, iniciar,|     | bundle a filesDir|     | (libexec/shroot) |
+|  detener, estado,|     +------------------+     +------------------+
+|  terminal, files)|              |                        |
++------------------+              v                        v
+                          +------------------+     +------------------+
+                          | ProcessBuilder   |---->| shroot exec      |
+                          | (stdout/stderr)  |     | debian -- cmd     |
+                          +------------------+     +------------------+
+```
+
+### Componentes implementados (Fase A)
+
+- **Android Host** (`:host`): APK anfitriona con UI minima.
+- **ShrootManager**: extrae el bundle de assets a filesDir, ejecuta el CLI via ProcessBuilder, captura stdout/stderr/exit code.
+- **Shroot bundle**: `shroot-1.2.0-android-aarch64` incluido en assets (bin/shroot, lib/libshroot.so, libexec/shroot/*.so).
+- **Fase A checks**: uname -a, id, getconf GNU_LIBC_VERSION, ls / ejecutados en Debian via shroot exec.
+
+### Dependencias
+
+- Shroot 1.2.0 (bundle precompilado Android ARM64, GPLv3).
+- Android SDK 35, minSdk 28 (Shroot requiere posix_spawn, API 28+).
+- Kotlin 2.0.21, AGP 8.5.2, Java 17.
+
+### Bloqueos tecnicos pendientes
+
+- Instalacion de Debian requiere red y puede tardar (shroot install debian:stable).
+- X11 (Fase C) y XFCE Terminal (Fase D) no implementados todavia.
+- Sin dispositivo Android no se pudo verificar la ejecucion real de Shroot.
+- Shroot puede requerir permisos que Android no concede (a verificar en dispositivo).

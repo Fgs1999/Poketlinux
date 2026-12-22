@@ -1,0 +1,16 @@
+{
+  "architecture" : "aarch64",
+  "format" : 1,
+  "helpers" : 
+  {
+    "bootstrap" : "libshroot_guest_bootstrap.so",
+    "image" : "libshroot_guest_image.so",
+    "run" : "libshroot_guest_run.so",
+    "service" : "libshroot_guest_service.so",
+    "supervisor" : "libshroot_guest_supervisor.so"
+  },
+  "minimumKernel" : "5.15",
+  "system" : "Android",
+  "testHooks" : false,
+  "version" : "1.2.0"
+}

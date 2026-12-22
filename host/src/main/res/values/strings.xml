@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Poketlinux</string>
+    <string name="btn_init">Inicializar Shroot</string>
+    <string name="btn_start">Iniciar sesión Linux</string>
+    <string name="btn_stop">Detener sesión</string>
+    <string name="btn_status">Estado del runtime</string>
+    <string name="btn_terminal">Abrir terminal</string>
+    <string name="btn_files">Abrir archivos</string>
+    <string name="btn_run_checks">Ejecutar comandos de prueba</string>
+    <string name="status_idle">Inactivo</string>
+    <string name="status_ready">Listo</string>
+    <string name="status_running">En ejecución</string>
+    <string name="status_error">Error</string>
+</resources>
