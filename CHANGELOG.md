@@ -14,6 +14,23 @@ código ejecutable ni versiones publicadas.
 - Estructura documental inicial en `docs/` y `research/`.
 - Plantillas de issue y de pull request en `.github/`.
 - Workflow de integración continua `repository-check.yml`.
+- `docs/DEVICE_AUDIT.md` y `docs/DEVICE_AUDIT_RESULTS.md`: auditoría de solo
+  lectura del HONOR X5c (Hito 0A).
+- `docs/SHROOT_AUDIT.md`: auditoría de código de Shroot 1.2.0 (Hito 0B).
+- `docs/MAGICDESK_AUDIT.md`: análisis de la integración de Shroot en MagicDesk
+  2.5.0 y componentes reutilizables (Hito 0B).
+- Proyecto Android `Poketlinux Probe`: primera APK sonda de diagnóstico
+  (Hito 0C / H1a), con diagnósticos de dispositivo, gráficos, nodos gráficos,
+  identidad de proceso y comparación con Shizuku.
+- Workflow `android-build.yml` para compilar la APK ARM64 y publicar el
+  artefacto.
+
+### Cambiado
+
+- `docs/DEVICE_PROFILE.md` y `docs/DECISIONS.md`: resultados del Hito 0A.
+- `docs/LINUX_RUNTIME.md`: comparación Shroot/PRoot y dictamen del Hito 0B.
+- `docs/ARCHITECTURE.md`: hallazgos del Hito 0B con impacto arquitectónico.
+- `docs/DECISIONS.md`: ADR-0010 a ADR-0012 e incógnitas Q-021 a Q-035.
 
 ## [0.1.0] - 2026-12-22
 

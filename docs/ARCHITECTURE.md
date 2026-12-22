@@ -40,8 +40,8 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | Anfitrión | Aplicación anfitriona Android nativa | Android nativo; lenguaje y herramientas por decidir | Objetivo | [ANDROID_INTEGRATION.md](ANDROID_INTEGRATION.md) |
 | Anfitrión | Gestión de Ciclo de vida y almacenamiento | Servicios Android, almacenamiento privado de la app | Objetivo | [ANDROID_INTEGRATION.md](ANDROID_INTEGRATION.md) |
-| Frontera | Puente IPC | Mecanismo por definir; candidatos: sockets Unix, tuberías y memoria compartida | Objetivo | [ANDROID_INTEGRATION.md](ANDROID_INTEGRATION.md) |
-| Runtime | Contenedor Linux sin root | Shroot como candidato principal; PRoot como alternativa | Hipótesis | [LINUX_RUNTIME.md](LINUX_RUNTIME.md) |
+| Frontera | Puente IPC | Mecanismo por definir; candidatos: sockets Unix con paso de descriptores, tuberías, PTY y memoria compartida | Objetivo | [ANDROID_INTEGRATION.md](ANDROID_INTEGRATION.md) |
+| Runtime | Contenedor Linux sin root | Shroot como candidato principal; PRoot como alternativa | Hipótesis con auditoría documental H0B | [LINUX_RUNTIME.md](LINUX_RUNTIME.md) |
 | Runtime | Sistema base | Debian 13 Trixie ARM64 (glibc), sin emulación x86 | Objetivo | [LINUX_RUNTIME.md](LINUX_RUNTIME.md) |
 | Escritorio | Entorno gráfico | XFCE Hybrid | Objetivo | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Escritorio | Aplicaciones iniciales | Thunar y XFCE Terminal | Objetivo | — |
@@ -49,6 +49,32 @@ flowchart TB
 | Gráficos | Ruta experimental | PanVK sobre Mali-G52 MC2 | Hipótesis | [GRAPHICS.md](GRAPHICS.md) |
 | Audio | Servidor de audio Linux | PipeWire | Objetivo futuro | [AUDIO.md](AUDIO.md) |
 | Audio | Puente de audio | IPC hacia las API de audio de Android | Hipótesis | [AUDIO.md](AUDIO.md) |
+
+## Hallazgos del Hito 0B con impacto en la arquitectura
+
+La auditoría de código de Shroot 1.2.0 y MagicDesk 2.5.0 se documenta en
+[SHROOT_AUDIT.md](SHROOT_AUDIT.md) y [MAGICDESK_AUDIT.md](MAGICDESK_AUDIT.md).
+Solo cambia la arquitectura lo que está respaldado por código o documentación
+del proyecto auditado:
+
+- Shroot ejecuta el invitado en un proceso supervisor separado; `libshroot`
+  no se carga en el proceso Android ni mezcla glibc con Bionic. Esto refuerza
+  la frontera por proceso de esta arquitectura, sin decidir todavía el
+  transporte IPC concreto.
+- La entrada y salida del invitado pueden cruzar por tuberías, PTY, sockets
+  Unix enrutados y descriptores heredados; MagicDesk usa ese patrón con
+  autorización por lanzamiento.
+- Shroot no concede acceso a `/dev/mali0` ni implementa PanVK o `mali_kbase`.
+  Cualquier ruta gráfica con GPU sigue siendo un experimento separado de H5 y
+  depende del acceso real del UID de la app al nodo.
+- La app anfitriona puede escribirse en Kotlin aunque MagicDesk esté en Java:
+  el contrato observado es ejecutar los ayudantes nativos empaquetados en el
+  APK como procesos, no cargar bibliotecas de Shroot en ART.
+- El runtime se mantiene desacoplado mediante una capa `runtime-core` que
+  invoca el CLI o `libshroot` y oculta el mecanismo al resto de módulos.
+
+Ninguno de estos hallazgos demuestra funcionamiento en el HONOR X5c; la prueba
+queda para la sonda del Hito 0C.
 
 ## Frontera Android/Bionic y Linux/glibc
 
@@ -128,7 +154,8 @@ MagicOS, la aplicación anfitriona, el runtime Linux y XFCE. Por tanto:
 
 ## Decisiones abiertas
 
-- Runtime definitivo: Shroot frente a PRoot.
+- Runtime definitivo: Shroot frente a PRoot (dictamen del Hito 0B: Shroot
+  principal y PRoot de respaldo, pendiente de la sonda en el HONOR X5c).
 - Servidor gráfico y protocolo de compartición de la superficie.
 - Uso o no de PanVK y capa de traducción gráfica necesaria.
 - Mecanismo de IPC y formato del contrato.

@@ -2,9 +2,17 @@
 
 ## Estado
 
-Diseño objetivo. En el Hito 0 no se ha descargado, integrado ni probado ningún
-runtime Linux ni imagen de Debian. Shroot es el candidato principal y PRoot es
-la alternativa, ambos sin validar en el HONOR X5c.
+Diseño objetivo. En el Hito 0 no se ha integrado ni probado ningún runtime
+Linux ni imagen de Debian. En el Hito 0B se auditó el código de Shroot 1.2.0 y
+de MagicDesk 2.5.0 sin ejecutarlos en el teléfono. Shroot es el candidato
+principal y PRoot la alternativa, ambos sin validar todavía en el HONOR X5c.
+
+Evidencia del Hito 0B:
+
+- [SHROOT_AUDIT.md](SHROOT_AUDIT.md): arquitectura, API, requisitos, licencia y
+  límites de Shroot.
+- [MAGICDESK_AUDIT.md](MAGICDESK_AUDIT.md): cómo integra MagicDesk Shroot y qué
+  componentes son reutilizables.
 
 ## Requisitos
 
@@ -36,16 +44,21 @@ La imagen Debian no se almacena en este repositorio.
 
 ## Runtime candidato principal: Shroot
 
-**Estado:** hipótesis, pendiente de prueba.
+**Estado:** candidato principal respaldado por auditoría documental; pendiente
+de prueba en el HONOR X5c.
 
-Según la descripción pública de su repositorio, Shroot es un runtime Linux
-nativo ARM64 para Android y Linux. El proyecto lo considera el candidato
-principal porque busca ejecutar Linux sin emulación en ARM64 y está orientado
-al uso sin root. El estudio de su funcionamiento interno, sus requisitos y sus
-limitaciones se encuentra en [SHROOT.md](../research/SHROOT.md).
+Shroot ejecuta ELF ARM64 sin modificar sobre el kernel del host mediante un
+supervisor de espacio de usuario, un bootstrap freestanding y un almacén de
+inodos en SQLite. No es una VM ni un emulador. El código del Hito 0B confirma
+que soporta Debian con glibc, lanzamientos separados, red, montajes y sockets
+enrutados, y que no es un sandbox de seguridad: el invitado conserva la
+autoridad del UID anfitrión. El análisis completo está en
+[SHROOT_AUDIT.md](SHROOT_AUDIT.md)
 
-No se asume que funcione en Android 15 / MagicOS 9 ni en el kernel 6.6.118 del
-HONOR X5c. Debe probarse.
+No concede acceso a `/dev/mali0`: no contiene soporte Mali ni `mali_kbase`, y su
+adaptador DRM virtual depende de KGSL/Adreno. No se asume que funcione en
+Android 15 / MagicOS 9 ni en el kernel 6.6.118 del HONOR X5c; debe probarse
+primero con `shroot --probe` y un lanzamiento mínimo.
 
 ## Alternativa: PRoot
 
@@ -62,19 +75,32 @@ HONOR X5c.
 
 ## Comparación preliminar
 
-La tabla recoge criterios a evaluar; no contiene resultados.
+La tabla distingue evidencia documental (Hito 0B) de lo que aún requiere
+prueba en el HONOR X5c. La auditoría de Shroot está en
+[SHROOT_AUDIT.md](SHROOT_AUDIT.md); PRoot se evaluó según su documentación
+pública.
 
 | Criterio | Shroot | PRoot |
 | --- | --- | --- |
-| Enfoque | Runtime nativo ARM64 orientado a Android (según descripción pública) | Interceptación de llamadas al sistema en espacio de usuario |
-| Requisito de root | Sin root como objetivo | Sin root como objetivo |
-| Compatibilidad con Android 15 / MagicOS 9 | Pendiente de prueba | Pendiente de prueba |
-| Compatibilidad con kernel 6.6.118 | Pendiente de prueba | Pendiente de prueba |
-| Rendimiento y latencia | Pendiente de medir | Pendiente de medir |
-| Uso de memoria | Pendiente de medir | Pendiente de medir |
-| Integración con la app anfitriona | Pendiente de estudiar | Pendiente de estudiar |
-| Licencia del proyecto de referencia | GPL-3.0 según metadatos de GitHub (no auditada) | Revisar antes de cualquier reutilización |
-| Código copiado o integrado en H0 | Ninguno | Ninguno |
+| Enfoque | Runtime nativo ARM64 con supervisor, bootstrap ELF y almacén de inodos; syscalls selectivas con seccomp TRACE/USER_NOTIF o Lazy SVC | Traducción de rutas con `ptrace` y filtro `seccomp-bpf`; sin sistema de archivos ni credenciales propias |
+| Requisito de root | No; UID de app, UID 2000 o usuario Linux | No |
+| Requisito de kernel | Linux 5.15 o superior según el proyecto; usa `ptrace`, `seccomp`, `pidfd_open` y `memfd` | `ptrace`; el acelerador `seccomp` es opcional |
+| Compatibilidad con Android 15 / MagicOS 9 | Evidencia publicada en Android 16; pendiente de prueba | Técnica usada en Termux/Android; pendiente de prueba en esta unidad |
+| Compatibilidad con kernel 6.6.118 | Pendiente de prueba (`shroot --probe`) | Pendiente de prueba |
+| Rendimiento | En otro Android: 3–8× más lento que chroot en E/S de archivos; ~1,05× en compilación | En otro Android: 12–63× más lento que chroot en E/S de archivos; ~1,004× en compilación |
+| Uso de memoria | Pendiente de medir; supervisor y trabajador de archivos en proceso aparte | Pendiente de medir |
+| Integración con la app anfitriona | CLI empaquetable en el APK o `libshroot` por JNI; MagicDesk usa CLI y sockets enrutados | Binario externo; sin API de gestión de entornos |
+| Acceso a recursos del kernel | Depende del UID y SELinux anfitriones; no añade acceso a `/dev/mali0` | Igual: conserva el acceso del UID anfitrión |
+| Gestión de procesos | Guardian subreaper, lanzamientos listables y cancelables, PID 1 invitado, señales aisladas por lanzamiento | Solo supervisa el árbol trazado; no hay catálogo de entornos |
+| Seguridad y aislamiento | No es sandbox; separación lógica de invitados bajo el mismo UID anfitrión | No es sandbox; reglas lógicas de permisos simuladas |
+| Licencia | GPLv3; enlazar `libshroot` no añade excepción | GPL-2.0 según el repositorio `proot-me/proot` |
+| Integración futura con PanVK | Sin soporte Mali; el adaptador DRM virtual es KGSL/Adreno | Sin soporte específico; conserva el acceso del host al nodo |
+| Código copiado o integrado en H0/H0B | Ninguno | Ninguno |
+
+Nota de rendimiento: las cifras de Shroot y PRoot provienen de la misma serie
+publicada por el proyecto Shroot el 2026-10-26 en un nubia NX809J con Android 16
+y Alpine 3.23.6. No son una medición del HONOR X5c ni predicen la latencia de
+interfaz gráfica.
 
 ## Riesgos
 
@@ -108,6 +134,51 @@ La tabla recoge criterios a evaluar; no contiene resultados.
 Criterios de salida: evidencia reproducible de al menos un runtime que permita
 ejecutar Debian 13 Trixie ARM64 y XFCE Hybrid sin root, o un informe que
 explique por qué no es viable en este dispositivo.
+
+## Dictamen técnico del Hito 0B
+
+**Propuesta: Shroot como runtime principal y PRoot como alternativa de
+respaldo.** No se adopta de forma definitiva hasta completar la sonda del Hito
+0C en el HONOR X5c.
+
+Motivos a favor de Shroot:
+
+- Ejecuta Debian 13 ARM64 con glibc de forma nativa, sin emulación.
+- Ofrece sistema de archivos propio, lanzamientos aislados, cancelación exacta
+  y sockets y descriptores enrutados, que encajan con la frontera Bionic/glibc.
+- Tiene API C documentada y un patrón de integración Android ya usado por
+  MagicDesk (ayudantes empaquetados en el APK y ejecutados como procesos).
+- Su rendimiento documentado es mejor que PRoot en las operaciones de archivos
+  medidas, aunque peor en arranque de procesos.
+
+Condiciones y límites:
+
+- Shroot no concede acceso a `/dev/mali0` ni implementa Kbase; PanVK no puede
+  plantearse como capacidad de Shroot.
+- Shroot no es un sandbox de seguridad; Poketlinux debe tratar las imágenes y
+  programas invitados como código de confianza y mantener la separación por UID
+  de Android.
+- La licencia GPLv3 obliga a publicar las fuentes correspondientes si se
+  distribuye una APK con Shroot.
+- PRoot se conserva como alternativa si la sonda falla por kernel, SELinux o
+  política del fabricante, aceptando su mayor sobrecarga y su menor integración.
+
+No se elige todavía el mecanismo concreto de IPC entre la app Kotlin y el
+runtime: la auditoría confirma que Shroot soporta sockets Unix, descriptores
+heredados y PTY, y que MagicDesk usa sockets enrutados con autorización por
+lanzamiento. La decisión quedará en H2/H3 tras la prueba de la sonda.
+
+## Evidencia que falta antes del Hito 0C
+
+1. Permiso de la unidad para ejecutar el bundle de Shroot en el HONOR X5c con
+   UID de app y con UID 2000: `shroot --probe` y creación de un entorno.
+2. Un `shroot exec` mínimo con Debian 13 Trixie ARM64 y confirmación de glibc,
+   binarios ARM64 y uso de memoria.
+3. Resultado de `shroot` con SELinux `Enforcing` y las políticas de MagicOS 9.
+4. Comprobación de si la app normal puede abrir `/dev/mali0` o `/dev/dri/card0`;
+   no se asume que sea así.
+5. Disponibilidad real de espacio y cuota para una imagen Debian en datos de la
+   app, con los 28 GB libres medidos.
 
 ## Regla de honestidad
 
