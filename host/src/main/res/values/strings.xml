@@ -1,14 +1,16 @@
 <resources>
-    <string name="app_name">Poketlinux</string>
-    <string name="btn_init">Inicializar Shroot</string>
-    <string name="btn_start">Iniciar sesión Linux</string>
-    <string name="btn_stop">Detener sesión</string>
-    <string name="btn_status">Estado del runtime</string>
-    <string name="btn_terminal">Abrir terminal</string>
-    <string name="btn_files">Abrir archivos</string>
-    <string name="btn_run_checks">Ejecutar comandos de prueba</string>
+    <string name="app_name">PocketLinux G81</string>
+    <string name="title_main">PocketLinux G81</string>
     <string name="status_idle">Inactivo</string>
-    <string name="status_ready">Listo</string>
     <string name="status_running">En ejecución</string>
+    <string name="status_ready">Listo</string>
     <string name="status_error">Error</string>
+    <string name="btn_install">INSTALL DEBIAN</string>
+    <string name="btn_on">ON</string>
+    <string name="btn_logout">LOGOUT</string>
+    <string name="btn_send">Enviar</string>
+    <string name="hint_command">Escriba un comando…</string>
+    <string name="status_not_installed">Debian no instalado</string>
+    <string name="status_installed">Debian instalado y validado</string>
+    <string name="terminal_title">Terminal Debian</string>
 </resources>

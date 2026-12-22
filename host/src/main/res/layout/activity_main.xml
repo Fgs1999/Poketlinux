@@ -6,12 +6,30 @@
     android:padding="16dp">
 
     <TextView
+        android:id="@+id/titleText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/title_main"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:paddingBottom="8dp" />
+
+    <TextView
         android:id="@+id/statusText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/status_idle"
-        android:textSize="18sp"
-        android:paddingBottom="16dp" />
+        android:text="@string/status_not_installed"
+        android:textSize="16sp"
+        android:paddingBottom="8dp" />
+
+    <ProgressBar
+        android:id="@+id/progressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:visibility="gone"
+        android:paddingBottom="8dp" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -26,40 +44,18 @@
             android:textSize="12sp" />
     </ScrollView>
 
-    <LinearLayout
+    <Button
+        android:id="@+id/btnInstall"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingTop="8dp">
+        android:text="@string/btn_install"
+        android:layout_marginTop="8dp" />
 
-        <Button
-            android:id="@+id/btnInit"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_init" />
-
-        <Button
-            android:id="@+id/btnStart"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_start" />
-
-        <Button
-            android:id="@+id/btnStop"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_stop" />
-
-        <Button
-            android:id="@+id/btnStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_status" />
-
-        <Button
-            android:id="@+id/btnChecks"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_run_checks" />
-    </LinearLayout>
+    <Button
+        android:id="@+id/btnOn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/btn_on"
+        android:enabled="false"
+        android:layout_marginTop="4dp" />
 </LinearLayout>
