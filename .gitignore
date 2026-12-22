@@ -1,0 +1,80 @@
+# PocketLinux G81 - reglas de exclusion
+# Cobertura prevista: Android Studio, Kotlin, Gradle, compilaciones y temporales.
+
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+captures/
+
+# Gradle
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+.gradletasknamecache
+build/
+**/build/
+!src/**/build/
+local.properties
+gradlew.bat
+*.hprof
+
+# Kotlin
+*.kotlin_module
+.kotlin/
+kotlin-js-store/
+*.class
+
+# Compilaciones Android
+*.apk
+*.ap_
+*.aab
+*.aar
+*.dex
+*.odex
+*.vdex
+*.class.dex
+*.native
+.externalNativeBuild/
+.cxx/
+release/
+*.keystore
+*.jks
+keystore.properties
+
+# Empaquetado y artefactos
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.img
+*.qcow2
+*.deb
+!docs/**/*.img
+!research/**/*.img
+
+# Temporales y registros
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.log
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Entornos y secretos locales
+.env
+.env.*
+!.env.example
+secrets.properties
+
+# Herramientas locales
+.vscode/
+*.code-workspace

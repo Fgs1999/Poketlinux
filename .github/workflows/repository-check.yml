@@ -1,0 +1,274 @@
+name: Repository check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-check:
+    name: Estructura, Markdown e integridad
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Comprobar repositorio
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          ROOT = Path(".")
+          errors = []
+
+          # 1. Archivos principales y estructura documental esperada
+          required_files = [
+              "README.md",
+              "LICENSE",
+              "CONTRIBUTING.md",
+              "SECURITY.md",
+              "CODE_OF_CONDUCT.md",
+              "CHANGELOG.md",
+              ".gitignore",
+              ".editorconfig",
+              "docs/VISION.md",
+              "docs/ARCHITECTURE.md",
+              "docs/ROADMAP.md",
+              "docs/DEVICE_PROFILE.md",
+              "docs/GRAPHICS.md",
+              "docs/LINUX_RUNTIME.md",
+              "docs/AUDIO.md",
+              "docs/ANDROID_INTEGRATION.md",
+              "docs/DECISIONS.md",
+              "research/PANVK.md",
+              "research/SHROOT.md",
+              "research/PROOT.md",
+              "research/REFERENCES.md",
+              ".github/ISSUE_TEMPLATE/bug_report.md",
+              ".github/ISSUE_TEMPLATE/feature_request.md",
+              ".github/ISSUE_TEMPLATE/technical_research.md",
+              ".github/PULL_REQUEST_TEMPLATE.md",
+              ".github/workflows/repository-check.yml",
+          ]
+
+          for name in required_files:
+              path = ROOT / name
+              if not path.is_file():
+                  errors.append(f"Falta el archivo requerido: {name}")
+              elif path.stat().st_size == 0:
+                  errors.append(f"El archivo requerido está vacío: {name}")
+
+          heading_required = [
+              "README.md",
+              "CONTRIBUTING.md",
+              "SECURITY.md",
+              "CODE_OF_CONDUCT.md",
+              "CHANGELOG.md",
+              "docs/VISION.md",
+              "docs/ARCHITECTURE.md",
+              "docs/ROADMAP.md",
+              "docs/DEVICE_PROFILE.md",
+              "docs/GRAPHICS.md",
+              "docs/LINUX_RUNTIME.md",
+              "docs/AUDIO.md",
+              "docs/ANDROID_INTEGRATION.md",
+              "docs/DECISIONS.md",
+              "research/PANVK.md",
+              "research/SHROOT.md",
+              "research/PROOT.md",
+              "research/REFERENCES.md",
+          ]
+
+          # 2. Formato básico de Markdown e integridad del texto
+          markdown_files = sorted(
+              path for path in ROOT.rglob("*.md") if ".git" not in path.parts
+          )
+          if not markdown_files:
+              errors.append("No se encontraron archivos Markdown para revisar.")
+
+          conflict_re = re.compile(r"^(<{7}|={7}|>{7})(\s|$)")
+          link_re = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
+
+          for path in markdown_files:
+              rel = path.as_posix()
+              raw = path.read_bytes()
+              try:
+                  text = raw.decode("utf-8")
+              except UnicodeDecodeError:
+                  errors.append(f"{rel}: no es UTF-8 válido")
+                  continue
+
+              if b"\r" in raw:
+                  errors.append(f"{rel}: contiene retornos de carro CRLF")
+              if text and not text.endswith("\n"):
+                  errors.append(f"{rel}: no termina con salto de línea")
+              if not text.strip():
+                  errors.append(f"{rel}: está vacío")
+
+              lines = text.splitlines()
+              bad_ws = [
+                  number
+                  for number, line in enumerate(lines, 1)
+                  if line != line.rstrip(" \t")
+              ]
+              if bad_ws:
+                  sample = ", ".join(str(n) for n in bad_ws[:5])
+                  errors.append(f"{rel}: espacios al final de línea ({sample})")
+
+              fences = sum(
+                  1 for line in lines if line.lstrip().startswith("```")
+              )
+              if fences % 2 != 0:
+                  errors.append(f"{rel}: bloques de código sin cerrar")
+
+              for number, line in enumerate(lines, 1):
+                  if conflict_re.match(line):
+                      errors.append(
+                          f"{rel}:{number}: posible marcador de conflicto"
+                      )
+
+              if rel in heading_required:
+                  first = next((line for line in lines if line.strip()), "")
+                  if not first.startswith("# "):
+                      errors.append(
+                          f"{rel}: debe empezar con un encabezado de nivel 1"
+                      )
+
+              # Enlaces relativos: comprobar que el destino existe
+              in_fence = False
+              for number, line in enumerate(lines, 1):
+                  if line.lstrip().startswith("```"):
+                      in_fence = not in_fence
+                      continue
+                  if in_fence:
+                      continue
+                  for target in link_re.findall(line):
+                      if target.startswith(
+                          ("http://", "https://", "mailto:", "#")
+                      ):
+                          continue
+                      clean = target.split("#", 1)[0]
+                      if not clean:
+                          continue
+                      if not (path.parent / clean).exists():
+                          errors.append(
+                              f"{rel}:{number}: enlace relativo roto: {target}"
+                          )
+
+          # 3. Integridad básica de archivos clave
+          license_path = ROOT / "LICENSE"
+          if license_path.is_file():
+              license_text = license_path.read_text(encoding="utf-8")
+              if "Apache License" not in license_text:
+                  errors.append("LICENSE: no menciona Apache License")
+              if "Version 2.0" not in license_text:
+                  errors.append("LICENSE: no menciona Version 2.0")
+
+          gitignore_path = ROOT / ".gitignore"
+          if gitignore_path.is_file():
+              ignore_text = gitignore_path.read_text(encoding="utf-8")
+              required_ignores = [
+                  ".idea/",
+                  "*.iml",
+                  ".gradle/",
+                  "build/",
+                  "local.properties",
+                  "*.apk",
+                  ".cxx/",
+              ]
+              for token in required_ignores:
+                  if token not in ignore_text:
+                      errors.append(
+                          f".gitignore: falta la regla esperada {token}"
+                      )
+
+          editorconfig_path = ROOT / ".editorconfig"
+          if editorconfig_path.is_file():
+              editor_text = editorconfig_path.read_text(encoding="utf-8")
+              if "root = true" not in editor_text:
+                  errors.append(".editorconfig: falta root = true")
+
+          workflow_path = ROOT / ".github/workflows/repository-check.yml"
+          if workflow_path.is_file():
+              workflow_text = workflow_path.read_text(encoding="utf-8")
+              for token in ("repository-check:", "actions/checkout@"):
+                  if token not in workflow_text:
+                      errors.append(
+                          f"repository-check.yml: falta {token}"
+                      )
+
+          references_path = ROOT / "research/REFERENCES.md"
+          reference_urls = [
+              "https://github.com/mekhontsev/shroot",
+              "https://github.com/mekhontsev/magicdesk",
+              "https://github.com/JimVulkan/mali-panvk",
+              "https://github.com/LukeValen/panvk-mali-g52",
+              "https://github.com/0x8055/panvk-g52-oppo-a38",
+              "https://github.com/zenithblue-oss/panvk-kbase-android",
+              "https://gitlab.freedesktop.org/mesa/mesa",
+              "https://www.debian.org/releases/trixie/",
+          ]
+          if references_path.is_file():
+              references_text = references_path.read_text(encoding="utf-8")
+              for url in reference_urls:
+                  if url not in references_text:
+                      errors.append(
+                          f"research/REFERENCES.md: falta la referencia {url}"
+                      )
+          else:
+              references_text = ""
+
+          # 4. Recorrido general: marcadores de conflicto y archivos enormes
+          max_size = 1024 * 1024
+          for path in sorted(ROOT.rglob("*")):
+              if ".git" in path.parts or not path.is_file():
+                  continue
+              rel = path.as_posix()
+              if path.stat().st_size > max_size:
+                  errors.append(
+                      f"{rel}: supera el tamaño máximo permitido de 1 MiB"
+                  )
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for number, line in enumerate(text.splitlines(), 1):
+                  if conflict_re.match(line):
+                      errors.append(
+                          f"{rel}:{number}: posible marcador de conflicto"
+                      )
+
+          # 5. Resumen
+          if errors:
+              unique_errors = list(dict.fromkeys(errors))
+              print("Se encontraron errores:")
+              for item in unique_errors:
+                  print(f" - {item}")
+              sys.exit(1)
+
+          print(
+              "OK: "
+              f"{len(required_files)} archivos requeridos, "
+              f"{len(markdown_files)} archivos Markdown, "
+              f"{len(reference_urls)} referencias externas."
+          )
+          PY
