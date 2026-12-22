@@ -22,17 +22,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Verificar Android SDK
+      - name: Verificar Android SDK preinstalado
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls "$ANDROID_HOME/platforms" 2>/dev/null || true
-          ls "$ANDROID_HOME/build-tools" 2>/dev/null || true
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || echo "no platforms dir"
+          ls "$ANDROID_HOME/build-tools" 2>/dev/null || echo "no build-tools dir"
+          ls "$ANDROID_HOME/cmdline-tools" 2>/dev/null || echo "no cmdline-tools dir"
+          which sdkmanager || echo "sdkmanager not in PATH"
 
-      - name: Instalar plataformas y herramientas de build
+      - name: Aceptar licencias (si sdkmanager existe)
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses || true
+          else
+            echo "sdkmanager no disponible, usando SDK preinstalado"
+          fi
+
+      - name: Instalar plataformas (si sdkmanager existe)
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" || true
+          else
+            echo "sdkmanager no disponible, usando SDK preinstalado"
+          fi
 
       - name: Configurar Gradle
         uses: gradle/gradle-build-action@v3
