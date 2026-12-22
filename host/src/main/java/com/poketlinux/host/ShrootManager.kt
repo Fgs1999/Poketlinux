@@ -5,12 +5,14 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
+import java.net.URL
 
 class ShrootManager(private val context: Context) {
 
     private val shrootDir: File = File(context.filesDir, "shroot")
     private val shrootBin: File = File(shrootDir, "bin/shroot")
+    private val bundleUrl = "https://github.com/mekhontsev/shroot/releases/download/v1.2.0/shroot-1.2.0-android-aarch64.tar.gz"
+    private val bundleFile: File = File(context.filesDir, "shroot-bundle.tar.gz")
 
     fun isBundleExtracted(): Boolean = shrootBin.exists() && shrootBin.canExecute()
 
@@ -19,37 +21,47 @@ class ShrootManager(private val context: Context) {
             if (isBundleExtracted()) {
                 return@withContext Result.success("Bundle ya extraido: ${shrootDir.absolutePath}")
             }
+            // Download bundle
+            Log.d(TAG, "Descargando bundle desde $bundleUrl")
+            val url = URL(bundleUrl)
+            val conn = url.openConnection()
+            conn.connectTimeout = 30_000
+            conn.readTimeout = 120_000
+            conn.getInputStream().use { input ->
+                bundleFile.outputStream().use { out ->
+                    input.copyTo(out)
+                }
+            }
+            if (!bundleFile.exists() || bundleFile.length() == 0L) {
+                return@withContext Result.failure(Exception("Descarga fallida o archivo vacio"))
+            }
+            // Extract
             shrootDir.deleteRecursively()
             shrootDir.mkdirs()
-            copyAssets("shroot", shrootDir)
-            // Make the CLI and helpers executable
+            val tar = ProcessBuilder("tar", "-xzf", bundleFile.absolutePath, "-C", shrootDir.absolutePath, "--strip-components=1")
+            val proc = tar.start()
+            val finished = proc.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                return@withContext Result.failure(Exception("Timeout al extraer bundle"))
+            }
+            if (proc.exitValue() != 0) {
+                val err = proc.errorStream.bufferedReader().readText()
+                return@withContext Result.failure(Exception("tar fallo: $err"))
+            }
+            // Make executable
             File(shrootDir, "bin/shroot").setExecutable(true, false)
             File(shrootDir, "libexec/shroot").listFiles()?.forEach { f ->
                 if (f.name.endsWith(".so")) f.setExecutable(true, false)
+            }
+            bundleFile.delete()
+            if (!isBundleExtracted()) {
+                return@withContext Result.failure(Exception("Bundle extraido pero shroot no ejecutable"))
             }
             Result.success("Bundle extraido en ${shrootDir.absolutePath}")
         } catch (e: Exception) {
             Log.e(TAG, "extractBundle failed", e)
             Result.failure(e)
-        }
-    }
-
-    private fun copyAssets(assetPath: String, targetDir: File) {
-        val assets = context.assets
-        val list = assets.list(assetPath) ?: emptyArray()
-        if (list.isEmpty()) {
-            // It's a file
-            assets.open(assetPath).use { input ->
-                targetDir.parentFile?.mkdirs()
-                FileOutputStream(targetDir).use { out ->
-                    input.copyTo(out)
-                }
-            }
-        } else {
-            targetDir.mkdirs()
-            for (name in list) {
-                copyAssets("$assetPath/$name", File(targetDir, name))
-            }
         }
     }
 
